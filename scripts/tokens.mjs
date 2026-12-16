@@ -70,7 +70,7 @@ function colorCSS({ hex, alpha }) {
   return `rgba(${rgb.join(', ')}, ${Number(alpha.toFixed(6))})`;
 }
 
-export function generateCSS(document) {
+function declarations(document) {
   const resolved = resolveTokens(document);
   function render({ type, value }) {
     switch (type) {
@@ -87,9 +87,27 @@ export function generateCSS(document) {
       }).join(', ');
     }
   }
-  const lines = Object.entries(document.tokens).map(([name, token]) => {
+  return Object.entries(document.tokens).map(([name, token]) => {
     const value = alias(token.value) ? `var(--${token.value.ref})` : render(resolved.get(name));
     return `  --${name}: ${value};`;
   });
-  return `/* Generated from tokens.json. Do not edit. */\n:root {\n${lines.join('\n')}\n}\n`;
+}
+
+export function applyDarkTheme(document) {
+  assert(object(document.dark), 'Expected a dark token map');
+  for (const [name, token] of Object.entries(document.dark)) {
+    assert(Object.hasOwn(document.tokens, name), `Unknown dark role: ${name}`);
+    assert(token.type === document.tokens[name].type && ['color', 'shadow'].includes(token.type),
+      `Invalid dark role type: ${name}`);
+  }
+  return { tokens: { ...document.tokens, ...document.dark } };
+}
+
+export function generateCSS(document) {
+  const light = declarations(document);
+  const base = `/* Generated from tokens.json. Do not edit. */\n:root {\n${light.join('\n')}\n}\n`;
+  if (!Object.hasOwn(document, 'dark')) return base;
+  // Render both graphs so shadows with indirectly changed colors are regenerated too.
+  const changes = declarations(applyDarkTheme(document)).filter((line, i) => line !== light[i]);
+  return base + `:root[data-theme="dark"] {\n${changes.join('\n')}\n}\n`;
 }

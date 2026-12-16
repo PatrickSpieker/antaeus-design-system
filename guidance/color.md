@@ -57,3 +57,9 @@ Card outlines use ink-900 at 8% alpha; input outlines use ink-900 at 12% alpha. 
 ## Camera treatment
 
 Camera placeholders use `bg-camera` (`#26212B`), `radius-lg`, and no card shadow. Instructions and the face-guide outline use `fg-camera` (white); ordinary inverse labels continue to use `fg-inverse` (bone-50). These camera-specific colors do not replace the dark-plum hero palette. Real camera imagery has variable contrast and needs its own review.
+
+## Theme roles
+
+Use `bg-page`, `bg-surface`, `bg-surface-2` and `bg-sunken` for depth. Pair `fg-action` with `bg-action` or `bg-action-hover` for the primary action. Selection uses `bg-selected` with brand text and a visible check or outline. Use `border-control` where the boundary identifies an input. Reserve subtle borders for decorative separation.
+
+Pair matching foreground and background roles for danger, success, warning and info. Include a text label. Preserve inverse and camera contrast in either appearance. Test overlays, focus, disabled controls and brand artwork on the actual composited surface.
