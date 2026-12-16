@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, publishedFiles, root, sourceFiles, validateLinks } from '../scripts/build.mjs';
-import { generateCSS, resolveTokens } from '../scripts/tokens.mjs';
+import { applyDarkTheme, generateCSS, resolveTokens } from '../scripts/tokens.mjs';
 
 const document = JSON.parse(readFileSync(join(root, 'tokens.json'), 'utf8'));
 
@@ -50,9 +50,9 @@ test('CSS translates structured units, colors, aliases, timing curves and shadow
     '--shadow-inset: inset 0px 1px 2px 0px rgba(26, 24, 20, 0.06);',
     '--ring-focus: 0px 0px 0px 3px #5A3F7A;',
   ]) assert(css.includes(declaration), declaration);
-  assert.equal((css.match(/\{/g) || []).length, 1);
+  assert.equal((css.match(/\{/g) || []).length, 2);
   assert(!/@import|@font-face|https?:|glass-white/.test(css));
-  assert.equal((css.match(/^  --/gm) || []).length, Object.keys(document.tokens).length);
+  assert.equal((css.split("}")[0].match(/^  --/gm) || []).length, Object.keys(document.tokens).length);
 });
 
 test('aliases reject missing targets, cycles and type mismatches', () => {
@@ -121,8 +121,8 @@ const luminance = channels => channels
   .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
   .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
 // Composite translucent foregrounds in sRGB before calculating relative luminance.
-const contrast = (foreground, background) => {
-  const fg = value(foreground), bg = value(background);
+const contrast = (foreground, background, get = value) => {
+  const fg = get(foreground), bg = get(background);
   assert.equal(bg.alpha, 1);
   const backdrop = rgb(bg);
   const composite = rgb(fg).map((channel, i) => channel * fg.alpha + backdrop[i] * (1 - fg.alpha));
@@ -179,4 +179,35 @@ test('published contrast measurements match the actual composited colors', () =>
     ['fg-3', 'bg-surface'], ['fg-3', 'bg-page'], ['fg-3', 'bg-surface-2'], ['fg-3', 'bg-sunken'],
     ['border-card', 'bg-surface'], ['border-input', 'bg-surface'],
   ]) assert(guidance.includes(`${contrast(fg, bg).toFixed(2)}:1`), `Document ${fg} on ${bg}: ${contrast(fg, bg).toFixed(2)}:1`);
+});
+
+test('dark overrides are opt-in, validated and resolved before aliases', () => {
+  const css = generateCSS(document);
+  assert(css.startsWith(generateCSS({ tokens: document.tokens })));
+  assert(css.includes(':root[data-theme="dark"] {'));
+  assert(css.includes('--ring-focus: 0px 0px 0px 3px #C9B8D8;'));
+  const dark = resolveTokens(applyDarkTheme(document));
+  assert.deepEqual(dark.get('fg-4'), dark.get('fg-3'));
+  assert.deepEqual(dark.get('border-card'), dark.get('border-hairline'));
+  for (const [name, override, error] of [
+    ['bogus', document.tokens.white, /Unknown dark/],
+    ['fg-1', document.tokens['space-4'], /Invalid dark/],
+    ['fg-3', { type: 'color', value: { ref: 'fg-4' } }, /cycle/],
+  ]) assert.throws(() => generateCSS({ ...document, dark: { [name]: override } }), error);
+});
+
+test('semantic text, statuses, actions and controls have contrast in both themes', () => {
+  for (const graph of [resolved, resolveTokens(applyDarkTheme(document))]) {
+    const get = name => graph.get(name).value;
+    for (const role of ['danger', 'success', 'warning', 'info', 'action']) {
+      assert(contrast('fg-' + role, 'bg-' + role, get) >= 4.5, role);
+    }
+    assert(contrast('fg-action', 'bg-action-hover', get) >= 4.5);
+    for (const bg of ['bg-page', 'bg-surface', 'bg-surface-2', 'bg-sunken']) {
+      for (const fg of ['fg-1', 'fg-2', 'fg-3', 'fg-brand', 'fg-danger']) {
+        assert(contrast(fg, bg, get) >= 4.5, `${fg} on ${bg}`);
+      }
+      assert(contrast('border-control', bg, get) >= 3);
+    }
+  }
 });

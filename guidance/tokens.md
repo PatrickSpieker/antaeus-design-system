@@ -25,7 +25,7 @@ Shadow layers contain `x`, `y`, `blur`, and `spread` in logical units; `color` n
 
 ## Web and iOS
 
-Web maps logical lengths to CSS pixels. `/tokens.css` contains only `:root` custom properties with the same names prefixed by `--`; there are no utility classes, resets, component selectors, external font imports, or application styles.
+Web maps logical lengths to CSS pixels. `/tokens.css` contains `:root` defaults and `:root[data-theme="dark"]` overrides with the same names prefixed by `--`; there are no utility classes, resets, component selectors, external font imports, or application styles.
 
 iOS reads the same JSON as point baselines, then applies native control sizing, Dynamic Type, and safe-area behavior. An `em` tracking value is multiplied by the current font size; line-height values are multipliers. Easing points describe a timing curve, not physical spring parameters. Durations are converted from milliseconds as needed by the platform API. A pill radius denotes a capsule/circle, not a fixed enormous corner radius.
 
@@ -50,3 +50,9 @@ This adoption covers visible typography, surfaces, borders, effects, radii, spac
 Intentional normalizations: placeholders use explicit `leading-tight` rather than AUTO; camera instructions use `text-camera` with `leading-tight`; the isolated 15-unit gap becomes 16. Small-check strokes round 5/3 to 1.666667 logical units. Pixel-font metrics and content-driven fractional bounds are not spacing tokens.
 
 Consumers migrating from the previous defaults should account for white `bg-surface`, bone-50 `bg-page`, ink-600 `fg-3`, translucent boundary aliases, and the split between `leading-display` and `leading-display-s`. General metadata now uses `text-metadata`; `text-caption` remains the smaller recipient caption. Figma-specific camera colors and role-specific icon strokes are explicit tokens. This repository change does not update bundled snapshots in consuming applications.
+
+## Appearance
+
+The original `tokens` map remains the complete light graph. For dark appearance, overlay the top-level `dark` map by name before resolving references. Every override must match an existing color or shadow type. Unchanged roles inherit, including aliases that point to a changed role. Consumers that read only `tokens` continue to receive light values. Native clients may opt into the merged graph per appearance.
+
+On web set `data-theme` on the document root before painting. Resolve System from the current OS preference. Keep Light and Dark explicit until the user chooses System again.
